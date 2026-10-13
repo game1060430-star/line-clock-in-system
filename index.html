@@ -2061,6 +2061,24 @@
         }, { employeeCount: 0, hours: 0, workDays: 0 });
     }
 
+    function calculateStoreTodayHours(storeName) {
+      const today = nowParts();
+      const currentMinute = minutesFromTime(today.time);
+      const totalMinutes = employees
+        .filter(isActiveEmployee)
+        .filter(employee => employeeStore(employee) === storeName)
+        .reduce((total, employee) => {
+          const dayLogs = logs.filter(log =>
+            log.date === today.date && recordBelongsToEmployee(log, employee)
+          );
+          const work = analyzeWorkSessions(dayLogs);
+          return total + work.minutes + (work.open
+            ? Math.max(0, currentMinute - minutesFromTime(work.open.actualTime))
+            : 0);
+        }, 0);
+      return totalMinutes / 60;
+    }
+
     function renderAdminStoreCards() {
       const month = $("adminHoursMonthInput").value || nowParts().month;
       const stores = storeNames();
@@ -2072,6 +2090,7 @@
           <button class="employee-card store-card ${selected ? "selected" : ""}" type="button" data-admin-store-card="${escapeHtml(storeName)}">
             <strong>${escapeHtml(storeName)}</strong>
             <small>${summary.employeeCount} 位員工｜出勤 ${summary.workDays} 天</small>
+            <small>今日累計 ${calculateStoreTodayHours(storeName).toFixed(1)} 小時</small>
             <b>${Number(summary.hours || 0).toFixed(1)} 小時</b>
           </button>
         `;
