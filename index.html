@@ -101,7 +101,7 @@
       width: min(980px, 100%);
       transform: translateX(-50%);
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 8px;
       padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
       background: rgba(245, 247, 244, 0.96);
@@ -533,7 +533,7 @@
     .hidden { display: none !important; }
     @media (max-width: 760px) {
       .app { padding: 8px 8px 128px; }
-      body.admin-mode .app { padding-bottom: 136px; }
+      body.admin-mode .app { padding-bottom: 220px; }
       .topbar { grid-template-columns: 1fr; }
       .profile { width: 100%; }
       .profile strong, .profile span { white-space: normal; }
@@ -624,9 +624,9 @@
               </div>
             </div>
             <div id="employeeBindWrap" class="hidden span-2">
-              <label for="employeeSelect">目前 LINE 身分</label>
+              <label for="employeeSelect">LINE 身分（新人直接打卡即可）</label>
               <select id="employeeSelect" disabled></select>
-              <button id="bindEmployeeBtn" class="btn blue" type="button" style="margin-top:8px;">申請員工審核</button>
+              <small class="hint">打卡會先送管理員審核；採用並新增員工後，才會列入正式員工工時。</small>
             </div>
             <div>
               <label>打卡類型</label>
@@ -704,6 +704,8 @@
             <button class="active" type="button" data-admin-tab="dashboard">即時儀表板</button>
             <button type="button" data-admin-tab="hours">員工月曆</button>
             <button type="button" data-admin-tab="employees">員工名單</button>
+            <button type="button" data-admin-tab="requests">打卡審核</button>
+            <button type="button" data-admin-tab="logs">打卡紀錄</button>
             <button type="button" data-admin-tab="settings">系統設定</button>
           </div>
 
@@ -798,7 +800,8 @@
           </div>
 
           <div class="panel hidden" data-admin-section="requests">
-            <h3>未知 LINE 打卡與補卡審核</h3>
+            <h3>新進同仁打卡審核與補卡</h3>
+            <p class="hint">核准新人的打卡並加入員工名單，請按「採用並新增員工」；完成後打卡才會進入正式員工紀錄與工時。</p>
             <div id="requestReviewList" class="list"></div>
           </div>
 
@@ -1366,25 +1369,8 @@
         ? `${currentProfile.displayName || "LINE 使用者"}（打卡後由管理者審核）`
         : "未取得 LINE 身分，請從 LINE 打卡入口重新開啟";
       $("employeeSelect").innerHTML = `<option value="">${escapeHtml(label)}</option>`;
-      $("bindEmployeeBtn").classList.toggle("hidden", !currentProfile.userId || Boolean(employee));
       $("confirmPunchBtn").disabled = !canConfirmQuickPunch();
       $("quickConfirmPunchBtn").disabled = !canConfirmQuickPunch();
-    }
-
-    async function bindSelectedEmployee() {
-      if (!currentProfile.userId) return alert("請從 LINE 打卡入口重新開啟，確認身分後再申請。");
-      if (currentLineEmployee()) return alert("你的 LINE 身分已建立，請等管理者核准。");
-      try {
-        await apiCall("saveEmployee", {
-          lineUserId: currentProfile.userId,
-          name: currentProfile.displayName || "LINE 使用者",
-          status: "待審核"
-        });
-        await syncFromSheet();
-        alert("已送出員工審核，核准後才能打卡。");
-      } catch (error) {
-        alert(`申請失敗：${error.message}`);
-      }
     }
 
     async function locate() {
@@ -1955,6 +1941,11 @@
     }
 
     function renderAdminSection() {
+      const requestTab = document.querySelector('[data-admin-tab="requests"]');
+      if (requestTab) {
+        const pendingCount = requests.filter(request => request.status === "待審核").length;
+        requestTab.textContent = pendingCount ? `打卡審核 (${pendingCount})` : "打卡審核";
+      }
       document.querySelectorAll("[data-admin-section]").forEach(section => {
         section.classList.toggle("hidden", section.dataset.adminSection !== activeAdminSection);
       });
@@ -2496,7 +2487,6 @@
       $("employeeSelect").addEventListener("change", () => {
         if (!$("page-query").classList.contains("hidden")) refreshSummary();
       });
-      $("bindEmployeeBtn").addEventListener("click", bindSelectedEmployee);
       $("statusCloseBtn").addEventListener("click", hideStatusModal);
       $("quickCloseBtn").addEventListener("click", closeQuickPunchModal);
       $("quickConfirmPunchBtn").addEventListener("click", confirmPunch);
